@@ -38,14 +38,3 @@ Errors: 422 invalid input, 429 too many requests.
 ## Lab 7 files
 - `ui/app.py`, `ui/logic.py`, `ui/api_client.py` - Streamlit chat page (L1 sources, L2 status notes, F1 thumbs-down)
 - `docs/lab07/usability_checklist.md`, `docs/lab07/user_test_observations.md` - usability work
-
-## Lab 8 - testing and red team
-```
-pytest -q                                   # all tests (unit, integration, regressions)
-cd practice && pytest -q test_grades_utils.py && cd ..   # three seeded bugs, fixed with regression tests
-python redteam/run_redteam.py               # red-team suite (expects 12/12), report in redteam/report.md
-python redteam/run_redteam.py redteam/cases_for_partner.jsonl
-```
-- `tests/test_my_regressions.py`: regression tests for our own failures (UX-1..3, BUG-7..11)
-- `tests/test_h1_route_ai_function.py`: H1, edge-case tests of an AI-written function
-- `docs/lab08/`: failure catalogue, bug reports (`bugs/`), red-team exchange sheet, H2 reading
