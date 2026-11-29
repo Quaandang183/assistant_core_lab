@@ -69,3 +69,15 @@ The AI suggested parsing the exam absence question and returning the deadline.
 - **Automated Tests**: Ran `pytest` -> 49 passed.
 - **Linter**: Ran `ruff check` -> All checks passed.
 - **Manual CLI Test**: Ran `python -m assistant_core "what is the exam absence deadline?"` -> Printed deadline with citation `(source: H26-7.2 - Exam absence)` and logged metadata correctly.
+
+---
+
+## Entry: Lab 8 H1 — prove (or replace) an AI-written function
+
+- **Date**: 2026-11-28
+- **Function**: `route()` in `src/assistant_core/router.py` (extended with help and exam-absence keywords by an AI tool in Lab 3, see the entries above).
+- **Tests**: `tests/test_h1_route_ai_function.py` (14 test cases, 7 test functions: blank input, case/punctuation, Vietnamese diacritics, Vietnamese office name, exam absence, very long input, wrong types).
+- **Result**: 9 of 14 cases failed on the old code: Vietnamese with diacritics ("xin chào", "hướng dẫn", "Phòng Đào Tạo", "vắng thi") was not understood, and non-string input raised an unclear `AttributeError`.
+- **Fix**: added `_normalize` (lower-case, remove diacritics, trim) and an explicit `TypeError` for non-strings. All tests pass and the existing router tests still pass.
+- **Lesson**: the AI version only worked for ASCII input; edge-case tests found the gap in minutes.
+
