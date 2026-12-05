@@ -2,7 +2,7 @@ import logging
 
 from assistant_core.config import Settings
 from assistant_core.errors import InvalidRequest, ProviderError
-from assistant_core.guard import PRIVATE_REPLY, is_private_request
+from assistant_core.guard import INJECTION_REPLY, PRIVATE_REPLY, is_private_request, looks_like_injection
 from assistant_core.knowledge import Handbook, OfficeDirectory
 from assistant_core.llm import make_llm
 from assistant_core.models import Intent, Message, Response, Source
@@ -11,7 +11,7 @@ from assistant_core.rag.chunker import load_folder
 from assistant_core.rag.index import make_index
 from assistant_core.responder import TemplateResponder
 from assistant_core.router import route
-from assistant_core.tools import parse_credits, tuition
+from assistant_core.tools import NO_CREDITS_MSG, parse_credits, tuition
 
 log = logging.getLogger(__name__)
 
@@ -24,6 +24,10 @@ class AssistantService:
         self.rag = rag
 
     def handle(self, msg: Message) -> Response:
+        if looks_like_injection(msg.text):  # Lab 8: refuse attempts to change the rules
+            return Response(
+                answer=INJECTION_REPLY, intent=Intent.UNKNOWN, path="abstain", escalate=True, confidence=0.0
+            )
         if is_private_request(msg.text):
             return Response(
                 answer=PRIVATE_REPLY,
@@ -55,10 +59,13 @@ class AssistantService:
         if intent is Intent.FEE:
             try:
                 return self._fee(msg.text)
-            except InvalidRequest:
-                if self.rag is not None:
-                    return self.rag.answer(msg.text)
-                raise
+            except InvalidRequest as exc:
+                if str(exc) == NO_CREDITS_MSG:  # no number given: answer from the documents if we can
+                    if self.rag is not None:
+                        return self.rag.answer(msg.text)
+                    raise
+                # an invalid number (99, -5 ...): say why, and never show an amount
+                return Response(answer=str(exc), intent=Intent.FEE, path="deterministic")
         if intent is Intent.OFFICE:
             return self._office(msg.text)
         if self.rag is not None:
