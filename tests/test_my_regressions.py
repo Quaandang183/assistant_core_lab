@@ -7,7 +7,6 @@ Use the fixtures `service`, `settings` from conftest.py, or build a TestClient l
 """
 from assistant_core.models import Message
 
-
 def test_example_greeting_still_works(service):
     """Example: a control case that must never break."""
     assert "Hello" in service.handle(Message(text="hi")).answer
