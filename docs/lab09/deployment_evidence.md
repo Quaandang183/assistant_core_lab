@@ -12,4 +12,8 @@ on `TV3`, whose files matched `main` at `87c998a`. [All screenshots](https://dri
 | CI green on the last PR | [CI run #10](https://github.com/Quaandang183/assistant_core_lab/actions/runs/47489271905) passed `test` and `docker` on the matching `main` commit `87c998a` after PR #91. This is a `main` run, not a separate run for PR #92. |
 | image tags used for this release (e.g. 0.9) | API: `study-assistant-api:0.9`; UI: `assistant_core_lab-ui:latest`. [Build and image tags](https://drive.google.com/file/d/1tR_OP2D8qIDwEPVCuWKNOZKgQzOuiIAB/view?usp=drivesdk) |
 | where the secrets live (not in the repo!) | Local `.env`, read at runtime and excluded by `.gitignore` and `.dockerignore`. |
-| (if deployed) public / staging URL | Not deployed. |
+| (if deployed) public / staging URL | [Render staging API /health](https://fit-study-assistant-lab09-staging.onrender.com/health) — **HTTP 200 OK**, `{"status":"ok","version":"1.0.0"}`. Verified on 6 December 2026 at 13:21 (UTC+7). Docker deployment from `main` at `87c998a` on Render Free. |
+
+The staging URL exposes the API; the Streamlit test above was performed
+locally via Docker Compose. The free staging instance may take time to wake
+after inactivity. The local `.env` was not uploaded to Render.
