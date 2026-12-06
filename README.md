@@ -1,16 +1,103 @@
-# Study Assistant (Lab 9 reference)
+# Study Assistant
 
-## Setup
+A study assistant for the Faculty of Information Technology (CSC10014 course project): users ask about fees, offices and
+the student handbook; it answers with rules, retrieval from the documents and an (optional) language model, always with
+sources, and says "I don't know" when it cannot answer.
+
+Browser -> Streamlit UI (`ui/`) -> FastAPI (`src/assistant_api/`) -> assistant (`src/assistant_core/`) -> data / retrieval / AI / tools.
+
+## Run the Study Assistant (step by step)
+
+### 0. What you need
+- **Python 3.12** (check with `python --version`) and **Git**.
+- **Docker Desktop** only for step 4 (optional). Everything else works offline: the default AI model is a built-in stub, so
+  **no API key and no internet** are needed.
+
+### 1. Download and set up (once)
+Open a terminal in the project folder (the one that contains `ui`, `src`, `tests`).
+
+| Step | PowerShell (Windows) | cmd (Windows) | Git Bash / macOS / Linux |
+|---|---|---|---|
+| create the environment | `python -m venv .venv` | `python -m venv .venv` | `python -m venv .venv` |
+| activate it | `.venv\Scripts\Activate.ps1` | `.venv\Scripts\activate` | `source .venv/Scripts/activate` (Linux/macOS: `source .venv/bin/activate`) |
+| install | `pip install -r requirements.txt` | same | same |
+| install the project | `pip install -e .` | same | same |
+| create your settings | `copy .env.example .env` | `copy .env.example .env` | `cp .env.example .env` |
+
+The prompt must start with `(.venv)`. If PowerShell says "running scripts is disabled", run
+`Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once and activate again.
+`.env` holds your settings and secrets; it is never committed.
+
+### 2. Check that everything works
 ```
-python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
-pip install -r requirements.txt && pip install -e .
-cp .env.example .env
+ruff check .                      # lint: expect "All checks passed!"
+pytest -q                         # all tests: expect "passed", no "failed"
+python redteam/run_redteam.py     # security cases: expect "Cases: 12 - passed: 12"
+python eval/compare_paths.py      # compares the three answer paths (deterministic, retrieval, llm)
+python scripts/check_lab9.py      # Docker + CI files: expect "0 to fix"
 ```
-## Run the API
+
+### 3. Run the assistant (two terminals, no Docker)
+Both terminals must be in the project folder with `.venv` activated.
+
+**Terminal 1 - the API (backend):**
 ```
-uvicorn assistant_api.main:create_app --factory --reload
+uvicorn assistant_api.main:create_app --factory
 ```
-Open http://127.0.0.1:8000/docs for the interactive OpenAPI documentation.
+Check it: open http://127.0.0.1:8000/health (should show `{"status":"ok",...}`) and http://127.0.0.1:8000/docs.
+
+**Terminal 2 - the web UI:**
+```
+streamlit run ui/app.py
+```
+A browser tab opens at http://localhost:8501. Try:
+- "Can I register my thesis with 118 credits?" -> answer with `Sources: H26#5.3`
+- "tuition for 18 credits and 2 retake" -> 9,450,000 VND (computed by code, never by the model)
+- "what is the capital of France" -> "I don't know" with the Training Office as the next step
+- the thumbs up/down buttons send feedback to the API.
+
+Stop each server with `Ctrl+C`. If `streamlit` is not recognised, run `python -m streamlit run ui/app.py`.
+If the API uses another address: set `ASSISTANT_API_URL` before starting the UI
+(PowerShell: `$env:ASSISTANT_API_URL="http://127.0.0.1:8001"`; cmd: `set ASSISTANT_API_URL=...`; bash: `export ASSISTANT_API_URL=...`).
+
+Quick test without the UI (command line, answers in the terminal):
+```
+python -m assistant_core "I lost my student card"
+```
+
+### 4. Run everything in Docker (alternative to step 3)
+```
+copy .env.example .env            # (Git Bash: cp)  - required, compose reads this file
+docker compose up --build         # first build takes a few minutes
+docker compose ps                 # the api service must be "healthy"
+```
+UI: http://localhost:8501, API docs: http://localhost:8000/docs. The database lives in the volume `assistant-data`, so the
+data survives `docker compose down`; `docker compose down -v` deletes it. Logs: `docker compose logs -f api`.
+To run only the API image: `docker build -t study-assistant-api:0.9 .` then
+`docker run --rm -p 8000:8000 --env-file .env study-assistant-api:0.9`.
+
+### 5. Common problems
+| Problem | What to do |
+|---|---|
+| `streamlit` / `uvicorn` / `pytest` not recognised | the environment is not active: run the activate command of step 1 |
+| `ModuleNotFoundError: assistant_core` | activate `.venv`, then `pip install -e .` |
+| `ModuleNotFoundError: ui` | run `streamlit run ui/app.py` from the project folder |
+| red box "backend is not reachable" in the UI | start the API (terminal 1) and check http://127.0.0.1:8000/health |
+| port 8000 or 8501 already in use | stop the other program or add `--port 8001` (and set `ASSISTANT_API_URL`) |
+| `docker compose` says `.env` not found | create it: `copy .env.example .env` |
+| every question says "I don't know" | `RETRIEVAL_MIN_SCORE` in `.env` is too high; keep `2.0` |
+| `ruff` reports an error in CI | run `ruff check . --fix`, then `ruff check .` |
+
+### Project map
+| Folder | Contents |
+|---|---|
+| `src/assistant_core/` | rules, router, guardrails (`guard.py`), retrieval, LLM adapter, fee tool |
+| `src/assistant_api/` | FastAPI app, database access, rate limit |
+| `ui/` | Streamlit page (`app.py`), helpers (`logic.py`), HTTP client (`api_client.py`) |
+| `data/kb/` | the knowledge base (Markdown documents) |
+| `tests/`, `redteam/`, `eval/` | tests, security cases, answer-path comparison |
+| `Dockerfile`, `Dockerfile.ui`, `compose.yaml`, `.github/workflows/ci.yml` | containers and CI |
+| `docs/` | runbook, architecture, lab reports (`lab08/`, `lab09/`) |
 
 ## API contract (v1)
 | Method | Path | Body | Success | Errors |
@@ -52,10 +139,14 @@ The UI talks to the backend only through HTTP (`ui/api_client.py`). Set `ASSISTA
 ```
 python redteam/run_redteam.py            # writes redteam/report.md
 pytest -q tests/test_security.py         # regression suite for security failures
+pytest -q tests/test_my_regressions.py   # regression tests for our own failures (UI, fees, injection, privacy)
+python redteam/run_redteam.py redteam/cases_for_team02.jsonl   # cases exchanged with a partner team
 ```
+Failure catalogue, bug reports and red-team minutes: `docs/lab08/`.
 
 ## Containers & CI (Lab 9)
 ```
+copy .env.example .env            # first time only (cp on Git Bash)
 docker compose up --build        # API :8000 + UI :8501, database on a volume
 python scripts/check_lab9.py     # self-check of Dockerfile, compose and CI files
 ```
